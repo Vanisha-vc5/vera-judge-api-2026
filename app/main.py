@@ -94,6 +94,7 @@ def create_app(path=None, preload=None, composer=None, handler=None):
         reason = "invalid_scope" if error["loc"][-1:] == ("scope",) else "invalid_request"
         return invalid(reason, ".".join(map(str, error["loc"])) + " " + error["msg"])
 
+    @api.get("/", include_in_schema=False)
     @api.get("/v1/healthz")
     def health(response: Response) -> Health:
         response.headers["X-VERA-Instance"] = api.state.instance

@@ -19,7 +19,7 @@ class Plan:
 
 class Strategy:
     focus = "listing"
-    step = "Check the listing hours and contact information against your current details."
+    step = "Listing checklist — opening hours and contact number. Are both current?"
 
     def special(self, ctx):
         return None
@@ -49,7 +49,7 @@ class Strategy:
             if ctx.kind == "perf_dip" and label == "calls" and identity.get("verified") is False:
                 return Plan("performance", fact + " Your Google profile is unverified.",
                             "Want the steps to verify your listing?",
-                            "Confirm the listed phone number, test the call button, then check the verification options in your Business Profile.",
+                            "The verification options are in your Business Profile. Does the call button reach your current number?",
                             "Investigate the call path and verification gap without assuming causation.")
             if kind == "seasonal_perf_dip" and ctx.slug == "gyms" and p.get("is_expected_seasonal") is True:
                 members = obj(ctx.merchant.get("customer_aggregate")).get("total_active_members")
@@ -58,11 +58,11 @@ class Strategy:
                             f"Want a check-in draft for your {group}?", "Draft for opted-in members — What training time would make it easier to get a session in this week?",
                             "An expected seasonal decline makes retention a useful first step.")
             if offer:
-                return Plan("offer", fact, f"Shall I draft a post featuring {offer}?", f"Post draft — {business}: {offer}. Message us to check availability.",
+                return Plan("offer", fact, f"Shall I draft a post featuring {offer}?", f"Post draft — {business} offers {offer}. Would you like to check availability?",
                             "Connect the performance change to an active priced service.", offer)
             if label in ("calls", "ctr") and value < 0:
                 return Plan("performance", fact, "Want the steps to test the call button on your listing?",
-                            "Open the listing on mobile. Check the primary photo and service details, then test the phone and booking links.",
+                            "For a mobile check, the key detail is the number shown after tapping Call. Does the number match your business line?",
                             "Check the enquiry path before recommending a paid campaign.")
             ask = {
                 "salons": "Want a photo checklist for your next style post?",
@@ -94,7 +94,7 @@ class Strategy:
             lead = business_fact(ctx)
             status = f"{business}{location} is unverified on Google."
             return Plan("verification", f"{lead} {status}".strip(),
-                        "Want the verification steps?", "Check the business name, address and phone, then review the verification options in your Business Profile.",
+                        "Want the verification steps?", "Your Business Profile shows available verification methods. Are the name, address and phone correct before you start?",
                         "The listing has a confirmed verification gap.")
         if kind == "review_theme_emerged":
             theme, n = clean(p.get("theme")), p.get("occurrences_30d")
@@ -116,7 +116,7 @@ class Strategy:
             plan = text(sub.get("plan", p.get("plan")))
             if plan and type(days) is int and 0 <= days <= 30 and sub.get("status") != "expired":
                 return Plan("renewal", f"your {plan} subscription has {days} {'day' if days == 1 else 'days'} left.",
-                            "Want a renewal checklist before you commit?", "Check the renewal amount, billing period and included features before confirming.",
+                            "Want a renewal checklist before you commit?", "Renewal checklist — amount, billing period and included features. Which term needs clarification?",
                             "A near-term plan expiry warrants a billing review.")
         if kind == "winback_eligible" and obj(ctx.merchant.get("subscription")).get("status") == "expired":
             n = p.get("lapsed_customers_added_since_expiry")
@@ -183,7 +183,7 @@ class Strategy:
 
 class Dental(Strategy):
     focus = "clinic profile"
-    step = "Check the appointment phone, consultation hours and listed treatments. Match the next patient FAQ to a service you actually provide."
+    step = "Patient checklist — treatments, consultation hours and appointment number. Can a patient find the number beside the hours?"
 
     def special(self, ctx):
         p = ctx.data
@@ -199,12 +199,12 @@ class Dental(Strategy):
 
 class Salon(Strategy):
     focus = "service photo"
-    step = "Choose a recent client-approved photo, label the service and confirm the booking contact before posting."
+    step = "Photo checklist — client permission, service name and booking contact. Which style should the caption feature?"
 
 
 class Restaurant(Strategy):
     focus = "menu"
-    step = "Compare menu prices, pickup hours and the order number with the live listing."
+    step = "Menu checklist — current prices, pickup hours and order number. Can guests find all of them on mobile?"
 
     def special(self, ctx):
         p = ctx.data
@@ -235,7 +235,7 @@ class Restaurant(Strategy):
 
 class Gym(Strategy):
     focus = "class schedule"
-    step = "Check class times and trial eligibility, then highlight one beginner-friendly session once capacity is confirmed."
+    step = "Trial checklist — class time, eligibility and available places. Which class would suit a beginner?"
 
     def special(self, ctx):
         if ctx.kind == "active_planning_intent" and "kids" in text(ctx.data.get("intent_topic")) and "yoga" in text(ctx.data.get("intent_topic")):
@@ -250,7 +250,7 @@ class Gym(Strategy):
 
 class Pharmacy(Strategy):
     focus = "pharmacy listing"
-    step = "Verify opening hours, the pharmacist contact and pickup instructions before updating your listing."
+    step = "Pickup checklist — opening hours, pharmacist contact and collection details. Are the hours current?"
 
     def special(self, ctx):
         if ctx.kind == "category_seasonal" and ctx.data.get("shelf_action_recommended") is True:
@@ -265,7 +265,7 @@ class Pharmacy(Strategy):
                     if re.search(rf"\b{product}\b[^;]*\bup {change}%", title, re.I):
                         return Plan("season", f"{source} reports {product} demand up {change}% for {season}.",
                                     "Want a checklist to compare that with your own stock?",
-                                    "Compare recent sales with shelf stock, verify expiry dates and flag gaps for the pharmacist.",
+                                    "Shelf checklist — recent sales, available stock and expiry dates. Are there gaps for the pharmacist to review?",
                                     "Use the matching seasonal signal without assuming local demand.")
         if ctx.kind == "supply_alert":
             batches = [text(b) for b in items(ctx.data.get("affected_batches")) if text(b)]
@@ -273,7 +273,7 @@ class Pharmacy(Strategy):
             if batches and source:
                 return Plan("supply", f"{source} — batches {', '.join(batches)}. The manufacturer needs verification.",
                             "Want a pack-by-pack verification checklist?",
-                            "Compare the original notice with the manufacturer and batch on each pack. Record matches for pharmacist review before any outreach.",
+                            "Pack checklist — manufacturer and batch ID against the original notice. Are there any exact matches for the pharmacist to review?",
                             "Cross-check the supplied batch identifiers without assuming stock exposure.")
 
 
@@ -322,7 +322,7 @@ def fallback_plan(ctx):
     if unseen and not fact and (offer := next(active_offers(ctx), "")):
         return Plan("fallback_offer", f"your listing shows {offer}.",
                     "Want a checklist to verify the offer?",
-                    "Check the offer name, terms and availability against your current listing.",
+                    "Offer checklist — name, terms and availability. Is the offer still available?",
                     "Merchant fallback. Unrecognized trigger. Verify only the active listing.", offer)
     if not fact:
         return None
@@ -331,7 +331,19 @@ def fallback_plan(ctx):
             "dentists": "visit", "salons": "appointment", "gyms": "session",
             "restaurants": "visit", "pharmacies": "pickup",
         }.get(ctx.slug, "visit")
-        if ctx.review_kind.startswith("customer_lapsed"):
+        if ctx.slug == "salons" and ctx.review_kind == "appointment_tomorrow":
+            ask = "Want a confirmation draft for opted-in salon clients?"
+            draft = "Draft for opted-in clients — Does your appointment time still suit you?"
+        elif ctx.slug == "pharmacies" and ctx.review_kind.startswith("customer_lapsed"):
+            ask = "Want a discreet pickup enquiry draft for opted-in customers?"
+            draft = "Draft for opted-in customers — Would you like to check pickup availability with the pharmacist?"
+        elif ctx.slug == "dentists":
+            ask = "Want an appointment enquiry draft for opted-in patients?"
+            draft = "Draft for opted-in patients — Which day would suit you for a consultation?"
+        elif ctx.slug == "gyms":
+            ask = "Want a session planning draft for opted-in members this week?"
+            draft = "Draft for opted-in members — Which day would suit you for training this week?"
+        elif ctx.review_kind.startswith("customer_lapsed"):
             ask = "Want a draft inviting opted-in customers back for a visit?"
             draft = "Draft for opted-in recipients — Would you like to plan another visit?"
         elif ctx.slug == "pharmacies" and ctx.review_kind == "chronic_refill_due":
@@ -364,18 +376,24 @@ def fallback_plan(ctx):
         reason = "Unrecognized trigger. Only verified business figures were used."
     else:
         return None
+    # Offer a useful next turn even when the trigger cannot substantiate a claim.
     ask, follow = {
-        "restaurants": ("Can guests see today’s menu without calling?",
-                        "Can customers also find the pickup contact beside the menu?"),
-        "salons": ("Does your cover photo show the style you want booked next?",
-                   "Does the caption name the service shown in the photo?"),
-        "dentists": ("Are this week’s consultation hours correct?",
-                     "Is the appointment number shown beside those hours?"),
-        "gyms": ("Can a new member find this week’s timetable?",
-                 "Can a new member tell which classes suit beginners?"),
-        "pharmacies": ("Are the pickup hours people see today correct?",
-                       "Is the pickup contact listed beside those hours?"),
-    }.get(ctx.slug, ("Are your opening hours up to date?",
-                      "Is the contact number beside those hours correct?"))
+        "restaurants": ("Want a pickup caption for today’s menu?",
+                        "Caption draft — What would you like to order for pickup today?"),
+        "salons": ("Want a caption for your next client-approved style photo?",
+                   "Caption draft — Would you like to discuss this look with a stylist?"),
+        "dentists": ("Want a checklist for the appointment details patients see?",
+                     Dental.step),
+        "gyms": ("Want a poll to plan this week’s trial classes?",
+                 "Poll draft — Which day this week would suit you for a trial class?"),
+        "pharmacies": ("Want a checklist for the pickup details customers see today?",
+                       Pharmacy.step),
+    }.get(ctx.slug, ("Want a checklist for today’s listing?", Strategy.step))
+    if kind == "milestone_reached" and ctx.slug == "restaurants":
+        ask = "Want a short feedback prompt for guests after their meal?"
+        follow = "Draft — Which dish would you come back for?"
+    elif kind == "competitor_opened" and ctx.slug == "restaurants":
+        ask = "Want a menu checklist for guests deciding where to order today?"
+        follow = Restaurant.step
     return Plan("fallback_check", fact, ask, follow,
-                f"Merchant fallback. {reason} Confirm a listing detail using the current report.")
+                f"Merchant fallback. {reason} Use verified business data and offer a practical next step.")

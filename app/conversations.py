@@ -34,6 +34,16 @@ def intent(message):
     return "unclear"
 
 
+def followup_cta(body):
+    """Classify the actual question, including questions inside a proposed draft."""
+    if "?" not in body:
+        return "none"
+    question = body.split("?", 1)[0].rsplit("—", 1)[-1].rsplit(". ", 1)[-1].strip()
+    if re.search(r"(?:^|,\s+)(?:can|could|would|does|do|are|is|will|should|kya)\b", question, re.I):
+        return "binary_yes_no"
+    return "open_ended"
+
+
 class Handler(Protocol):
     def respond(self, reply: Reply, history: list[dict], ctx: Contexts | None) -> Decision: ...
 
@@ -59,6 +69,10 @@ class LocalHandler:
             opening = render(ctx, plan)
             if not opening or history[0]["template_name"].rsplit("_", 2)[0] != opening.template_name.rsplit("_", 2)[0]:
                 return End(rationale="The original opportunity changed.")
+            if (plan.offer and plan.offer in opening.body
+                    and plan.offer not in history[0].get("body", "")
+                    and tag in ("positive", "action")):
+                return End(rationale="The listed offer changed after the original question.")
         hi = ctx and hindi(ctx)
         if tag == "unrelated":
             return Send(body="I can only help with this business conversation. Shall we return to the earlier message?",
@@ -70,12 +84,12 @@ class LocalHandler:
             if plan and plan.topic == "renewal":
                 amount = ctx.data.get("renewal_amount")
                 if type(amount) in (int, float) and amount > 0 and ctx.data.get("plan") == obj(ctx.merchant.get("subscription")).get("plan"):
-                    return Send(body=f"The listed renewal amount is INR {amount}. Confirm billing terms before paying.",
+                    return Send(body=f"The listed renewal amount is INR {amount}. The billing terms still need confirmation.",
                                 cta="none", rationale="Quote the matching renewal amount.")
             if plan and plan.offer and not any(w in msg for w in ("campaign", "bulk", "advertising")):
                 return Send(body=f"Current listing — {plan.offer}. Separate campaign or bulk pricing needs confirmation.",
                             cta="none", rationale="Distinguish the listed price from a new quote.")
-            return Send(body="Price confirm karna baaki hai." if hi else "I don’t have a confirmed price for that. Please verify the quote before committing.",
+            return Send(body="Price confirm karna baaki hai." if hi else "I don’t have a confirmed price for that.",
                         cta="none", rationale="No verified price for this request.")
         if tag == "objection":
             return Send(body="We can leave this on hold. What concern would you like to resolve first?",
@@ -86,10 +100,10 @@ class LocalHandler:
             if plan and not ctx.customer and plan.topic != "digest":
                 body = plan.followup + " Nothing has been activated or sent."
             elif ctx and ctx.customer:
-                body = "Please contact the team directly to confirm. No booking or order has been placed."
+                body = "No booking or order has been placed. Can you confirm directly with the team?"
             else:
-                body = "I can prepare a draft for review here. Please confirm which service you want to feature. Nothing has been activated."
-            return Send(body=body, cta="open_ended" if body.count("?") == 1 else "none", rationale="Give a supported next step without claiming execution.")
+                body = "Nothing has been activated. Which service should the draft feature?"
+            return Send(body=body, cta=followup_cta(body), rationale="Give a supported next step without claiming execution.")
         if tag in ("positive", "details") and plan:
             if plan.topic == "digest" and history:
                 item = digest_item(ctx)
@@ -97,15 +111,15 @@ class LocalHandler:
                     return End(rationale="The original digest item has changed.")
             if tag == "details" and plan.topic != "digest" and history and plan.fact not in history[0].get("body", ""):
                 return Send(body=plan.fact, cta="none", rationale="Use the latest context for updated details.")
-            return Send(body=plan.followup, cta="open_ended" if plan.followup.count("?") == 1 else "none", rationale="Provide the requested material from the current plan.")
+            return Send(body=plan.followup, cta=followup_cta(plan.followup), rationale="Provide the requested material from the current plan.")
         if plan and plan.topic == "demand" and tag == "unclear":
             for offer in active_offers(ctx):
                 service = offer.split("@")[0].strip().casefold()
                 if len(service) >= 3 and service in msg:
-                    return Send(body=f"Post draft — {offer}. Message us to check availability.",
-                                cta="none", rationale="The requested service matches an active listing.")
-            return Send(body="For the post, pair the service name with a recent photo and a booking contact. Leave out any unconfirmed price.",
-                        cta="none", rationale="Outline a service post without guessing its terms.")
+                    return Send(body=f"Post draft — {offer}. Would you like to check availability?",
+                                cta="binary_yes_no", rationale="The requested service matches an active listing.")
+            return Send(body="A recent photo and booking contact would help. Which service should the post feature?",
+                        cta="open_ended", rationale="Outline a service post without guessing its terms.")
         if plan:
             return Send(body="Which part of the reminder should I clarify?" if ctx.customer else "What would you like to check about this suggestion?",
                         cta="open_ended", rationale="Ask for clarification before assuming intent.")
